@@ -219,7 +219,8 @@
                                     "mcp/orders/preview",
                                     "mcp/orders/create",
                                     "mcp/orders/get",
-                                    "mcp/orders/list"
+                                    "mcp/orders/list",
+                                    "mcp/orders/detail"
                                 ]
                             },
                             {
@@ -435,7 +436,8 @@
                                     "en/mcp/orders/preview",
                                     "en/mcp/orders/create",
                                     "en/mcp/orders/get",
-                                    "en/mcp/orders/list"
+                                    "en/mcp/orders/list",
+                                    "en/mcp/orders/detail"
                                 ]
                             },
                             {
