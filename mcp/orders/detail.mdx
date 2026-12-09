@@ -1,0 +1,158 @@
+---
+title: "get_order_detail"
+description: "MCP 工具，取一笔订单的完整详情：收件、商品、费用、价格明细、骑手与订单跟踪"
+---
+
+## get_order_detail
+
+按平台订单 ID 取订单详情，给自建订单详情页渲染用：订单、收件、商品行、打包费与配送费、价格明细、骑手与订单跟踪一次返回。金额一律为整数**分**。
+
+<Note>
+  **只想知道订单进行到哪一步，用 [`get_order_status`](/mcp/orders/get)。** 本工具字段多、含个人信息，仅在需要渲染详情页时调用。
+</Note>
+
+<Warning>
+  收件人姓名、手机号已打码，收货地址为明文，请按个人信息保管，不要写入日志。
+</Warning>
+
+### 参数
+
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+|------|------|------|------|------|
+| `consent_grant_id` | string | 是 | — | 用户授权 ID（`cg_` 前缀，来自 `verify_user_bind`），标识已授权用户 |
+| `order_id` | string | 是 | — | 平台订单 ID（`ord_` 前缀），原样使用 `create_order` 返回的值 |
+| `lang` | string | 否 | — | 本次返回内容使用的语言，枚举 `zh` / `en` / `ja` / `ko` / `ru` / `ms` / `es`；不传则用绑定时设定的语言（默认中文） |
+| `include_chinese` | boolean | 否 | false | 为 `true` 时响应同时返回中文原文（`<key>_zh`），见 [双语响应](/mcp/overview) |
+
+### 返回
+
+```json
+{
+  "order_id": "ord_7c1a...",
+  "status": "completed",
+  "status_text": "已完成",
+  "created_at": "2026-12-09T03:44:22Z",
+  "paid_at": "2026-12-09T03:44:48Z",
+  "cancel_reason": null,
+  "refund_amount": 0,
+  "shop": { "shop_id": null, "name": "茶百道(星光大道24h店)" },
+  "receiver": { "name": "张**", "phone": "152****5488", "address": "示例大厦(科技路1号)505" },
+  "items": [
+    {
+      "name": "羽衣甘蓝牛油果拿铁",
+      "image_url": "https://example.com/item.png",
+      "spec_text": "少冰/五分糖",
+      "quantity": 1,
+      "original_amount": 3200,
+      "paid_amount": 1950
+    }
+  ],
+  "fees": {
+    "packing_fee": { "original": 100, "paid": 100 },
+    "delivery_fee": { "original": 320, "paid": 0 }
+  },
+  "price_breakdown": {
+    "total_amount": 3620,
+    "item_discount": 50,
+    "delivery_discount": 320,
+    "coupon_discount": 1200,
+    "total_discount": 1570,
+    "paid_amount": 2050
+  },
+  "delivery": { "rider_name": "李师傅", "rider_phone": "13800000000", "carrier_name": null },
+  "timeline": [
+    { "event": "submitted", "text": "订单已提交", "time": "2026-12-09T03:44:22Z" },
+    { "event": "paid", "text": "支付成功", "time": "2026-12-09T03:44:48Z" },
+    { "event": "merchant_accepted", "text": "商家已接单", "time": "2026-12-09T03:44:50Z" },
+    { "event": "rider_accepted", "text": "骑手已接单", "time": "2026-12-09T03:47:48Z" },
+    { "event": "merchant_ready", "text": "商家已出餐", "time": "2026-12-09T03:49:43Z" },
+    { "event": "rider_picked_up", "text": "骑手已取餐", "time": "2026-12-09T04:03:53Z" },
+    { "event": "delivered", "text": "订单已送达", "time": "2026-12-09T04:20:12Z" }
+  ]
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `order_id` | string | 平台订单 ID，原样回传请求中的值 |
+| `status` | string | 订单状态，枚举见 [`get_order_status`](/mcp/orders/get) |
+| `status_text` | string | 给用户展示的状态文案，随 `lang` 变化 |
+| `created_at` | string | 下单时间，UTC，如 `2026-12-09T08:30:00Z` |
+| `paid_at` | string \| null | 支付成功时间，格式同 `created_at`；未支付为 `null` |
+| `cancel_reason` | string \| null | 订单取消的原因，请直接展示；未取消为 `null` |
+| `refund_amount` | integer \| null | 已原路退回的金额（分）；没有退款为 `0`，暂时查不到为 `null` |
+| `shop.shop_id` | string \| null | 暂未提供，恒为 `null` |
+| `shop.name` | string | 店铺名称 |
+| `receiver.name` | string \| null | 收件人，只保留姓，其余用 `*` 代替，如 `张**` |
+| `receiver.phone` | string \| null | 收件人手机号，中间四位用 `*` 代替，如 `152****5488` |
+| `receiver.address` | string \| null | 完整收货地址，含门牌号，不打码 |
+| `items` | array | 商品行 |
+| `items[].name` | string | 商品名称 |
+| `items[].image_url` | string \| null | 商品图片地址；没有图时为 `null` |
+| `items[].spec_text` | string | 已选规格、做法，如「少冰/五分糖」；没有为空字符串 |
+| `items[].quantity` | integer | 数量 |
+| `items[].original_amount` | integer | 该行按原价计的合计（已含数量），单位分 |
+| `items[].paid_amount` | integer | 该行扣除优惠后的实付，单位分 |
+| `fees.packing_fee.original` | integer | 打包费原价，单位分 |
+| `fees.packing_fee.paid` | integer | 打包费实付；免收时为 `0` |
+| `fees.delivery_fee.original` | integer | 配送费原价，单位分 |
+| `fees.delivery_fee.paid` | integer | 配送费实付；减免后可能为 `0` |
+| `price_breakdown.total_amount` | integer | 订单总价：商品原价 + 打包费原价 + 配送费原价，未扣优惠 |
+| `price_breakdown.item_discount` | integer | 商品优惠，含满减、立减等 |
+| `price_breakdown.delivery_discount` | integer | 配送费优惠 |
+| `price_breakdown.coupon_discount` | integer | 红包、优惠券抵用 |
+| `price_breakdown.total_discount` | integer | 总优惠，等于上面三项之和 |
+| `price_breakdown.paid_amount` | integer | 用户实付 |
+| `delivery.rider_name` | string \| null | 骑手姓名，不打码；还没有骑手时为 `null` |
+| `delivery.rider_phone` | string \| null | 骑手联系电话，不打码；还没有骑手时为 `null` |
+| `delivery.carrier_name` | string \| null | 配送方名称；没有时为 `null` |
+| `timeline` | array | 订单跟踪，按时间从早到晚，只列已经发生的节点 |
+| `timeline[].event` | string | 节点标识，见下表 |
+| `timeline[].text` | string | 给用户展示的节点文案，随 `lang` 变化 |
+| `timeline[].time` | string | 节点发生时间，格式同 `created_at` |
+
+`price_breakdown` 恒有 `total_amount = paid_amount + total_discount`；个别订单取不到时各项为 `null`。
+
+**`timeline[].event` 取值：**
+
+| `event` | 含义 |
+|------|------|
+| `submitted` | 订单已提交 |
+| `paid` | 支付成功 |
+| `merchant_accepted` | 商家已接单 |
+| `merchant_ready` | 商家已出餐 |
+| `delivery_called` | 已呼叫配送 |
+| `rider_accepted` | 骑手已接单 |
+| `rider_arrived_shop` | 骑手已到店 |
+| `rider_picked_up` | 骑手已取餐 |
+| `delivered` | 订单已送达 |
+| `cancelled` | 订单已取消 |
+
+部分订单没有「已呼叫配送」「骑手已到店」节点，不是查询失败。
+
+同一订单 15 秒内重复查询返回同一份结果（订单结束后为 5 分钟），在途订单建议每 15 秒以上查询一次。
+
+### 错误码
+
+| code | 说明 |
+|------|------|
+| `CONSENT_GRANT_REQUIRED` | 缺少用户授权（未传 `consent_grant_id`）|
+| `CONSENT_GRANT_INVALID` | 用户授权无效 |
+| `CONSENT_GRANT_EXPIRED` | 用户授权已过期，需重新授权 |
+| `CAP_NOT_BOUND` | 该 Agent 未开通外卖能力 |
+| `CONSENT_GRANT_WRONG_CAP` | 授权属于其它能力，不可用于本工具 |
+| `PUBLIC_REFERENCE_INVALID` | `order_id` 无效、过期或不属于当前授权用户 |
+
+完整错误码见 [错误处理](/gateway/error-handling)。
+
+### 调用示例
+
+```json
+{
+  "name": "get_order_detail",
+  "arguments": {
+    "consent_grant_id": "cg_your_consent_grant",
+    "order_id": "<来自 create_order>"
+  }
+}
+```

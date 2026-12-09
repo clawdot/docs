@@ -1,0 +1,158 @@
+---
+title: "get_order_detail"
+description: "MCP tool that returns the full detail of one order: recipient, items, fees, price breakdown, courier and tracking timeline"
+---
+
+## get_order_detail
+
+Returns the full detail of an order by its platform order ID, for rendering your own order-detail page: order, recipient, item lines, packing and delivery fees, price breakdown, courier and tracking timeline in one response. All amounts are integers in **cents**.
+
+<Note>
+  **If you only need to know how far the order has progressed, use [`get_order_status`](/en/mcp/orders/get).** This tool returns many fields including personal data; call it only when you render a detail page.
+</Note>
+
+<Warning>
+  Recipient name and phone are masked, but the delivery address is plain text. Treat it as personal data and keep it out of logs.
+</Warning>
+
+### Parameters
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `consent_grant_id` | string | Yes | — | User consent grant ID (`cg_` prefix, from `verify_user_bind`), identifying the consenting user |
+| `order_id` | string | Yes | — | Platform order ID (`ord_` prefix), used as-is from the `create_order` response |
+| `lang` | string | No | — | Language for this response. One of `zh` / `en` / `ja` / `ko` / `ru` / `ms` / `es`; defaults to the language set at binding time (Chinese if unset) |
+| `include_chinese` | boolean | No | false | When `true`, the response also includes the Chinese original (`<key>_zh`) — see [Bilingual responses](/mcp/overview) |
+
+### Returns
+
+```json
+{
+  "order_id": "ord_7c1a...",
+  "status": "completed",
+  "status_text": "已完成",
+  "created_at": "2026-12-09T03:44:22Z",
+  "paid_at": "2026-12-09T03:44:48Z",
+  "cancel_reason": null,
+  "refund_amount": 0,
+  "shop": { "shop_id": null, "name": "Chabaidao (Starlight Ave)" },
+  "receiver": { "name": "张**", "phone": "152****5488", "address": "Sample Tower (Keji Rd 1) 505" },
+  "items": [
+    {
+      "name": "Kale Avocado Latte",
+      "image_url": "https://example.com/item.png",
+      "spec_text": "Less ice / half sugar",
+      "quantity": 1,
+      "original_amount": 3200,
+      "paid_amount": 1950
+    }
+  ],
+  "fees": {
+    "packing_fee": { "original": 100, "paid": 100 },
+    "delivery_fee": { "original": 320, "paid": 0 }
+  },
+  "price_breakdown": {
+    "total_amount": 3620,
+    "item_discount": 50,
+    "delivery_discount": 320,
+    "coupon_discount": 1200,
+    "total_discount": 1570,
+    "paid_amount": 2050
+  },
+  "delivery": { "rider_name": "Master Li", "rider_phone": "13800000000", "carrier_name": null },
+  "timeline": [
+    { "event": "submitted", "text": "订单已提交", "time": "2026-12-09T03:44:22Z" },
+    { "event": "paid", "text": "支付成功", "time": "2026-12-09T03:44:48Z" },
+    { "event": "merchant_accepted", "text": "商家已接单", "time": "2026-12-09T03:44:50Z" },
+    { "event": "rider_accepted", "text": "骑手已接单", "time": "2026-12-09T03:47:48Z" },
+    { "event": "merchant_ready", "text": "商家已出餐", "time": "2026-12-09T03:49:43Z" },
+    { "event": "rider_picked_up", "text": "骑手已取餐", "time": "2026-12-09T04:03:53Z" },
+    { "event": "delivered", "text": "订单已送达", "time": "2026-12-09T04:20:12Z" }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `order_id` | string | Platform order ID, echoed from the request |
+| `status` | string | Order status; enum as in [`get_order_status`](/en/mcp/orders/get) |
+| `status_text` | string | Status label for the user; follows `lang` |
+| `created_at` | string | Order creation time, UTC, e.g. `2026-12-09T08:30:00Z` |
+| `paid_at` | string \| null | Payment time, same format as `created_at`; `null` if unpaid |
+| `cancel_reason` | string \| null | Why the order was cancelled — display as-is; `null` if not cancelled |
+| `refund_amount` | integer \| null | Amount refunded to the original payment method (cents); `0` if none, `null` if temporarily unavailable |
+| `shop.shop_id` | string \| null | Not provided yet; always `null` |
+| `shop.name` | string | Shop name |
+| `receiver.name` | string \| null | Recipient; only the surname is kept, the rest is replaced by `*`, e.g. `张**` |
+| `receiver.phone` | string \| null | Recipient phone with the middle four digits replaced by `*`, e.g. `152****5488` |
+| `receiver.address` | string \| null | Full delivery address including unit number; not masked |
+| `items` | array | Item lines |
+| `items[].name` | string | Item name |
+| `items[].image_url` | string \| null | Item image URL; `null` if none |
+| `items[].spec_text` | string | Selected options, e.g. "Less ice / half sugar"; empty string if none |
+| `items[].quantity` | integer | Quantity |
+| `items[].original_amount` | integer | Line total at original price (quantity included), in cents |
+| `items[].paid_amount` | integer | Line amount actually paid after discounts, in cents |
+| `fees.packing_fee.original` | integer | Packing fee before discounts, in cents |
+| `fees.packing_fee.paid` | integer | Packing fee paid; `0` if waived |
+| `fees.delivery_fee.original` | integer | Delivery fee before discounts, in cents |
+| `fees.delivery_fee.paid` | integer | Delivery fee paid; may be `0` after discounts |
+| `price_breakdown.total_amount` | integer | Order total before discounts: item prices + packing fee + delivery fee |
+| `price_breakdown.item_discount` | integer | Item discounts, including threshold and instant discounts |
+| `price_breakdown.delivery_discount` | integer | Delivery-fee discount |
+| `price_breakdown.coupon_discount` | integer | Red packets and coupons applied |
+| `price_breakdown.total_discount` | integer | Total discount: the sum of the three above |
+| `price_breakdown.paid_amount` | integer | Amount the user paid |
+| `delivery.rider_name` | string \| null | Courier name, not masked; `null` until a courier is assigned |
+| `delivery.rider_phone` | string \| null | Courier phone, not masked; `null` until a courier is assigned |
+| `delivery.carrier_name` | string \| null | Delivery provider name; `null` if unavailable |
+| `timeline` | array | Order tracking, oldest first; only events that have happened |
+| `timeline[].event` | string | Event key, see the table below |
+| `timeline[].text` | string | Event label for the user; follows `lang` |
+| `timeline[].time` | string | Event time, same format as `created_at` |
+
+`price_breakdown` always satisfies `total_amount = paid_amount + total_discount`; for rare orders where the amounts are unavailable, each field is `null`.
+
+**`timeline[].event` values:**
+
+| `event` | Meaning |
+|------|------|
+| `submitted` | Order submitted |
+| `paid` | Payment succeeded |
+| `merchant_accepted` | Merchant accepted |
+| `merchant_ready` | Meal ready |
+| `delivery_called` | Delivery requested |
+| `rider_accepted` | Courier accepted |
+| `rider_arrived_shop` | Courier arrived at shop |
+| `rider_picked_up` | Courier picked up |
+| `delivered` | Delivered |
+| `cancelled` | Cancelled |
+
+Some orders have no "Delivery requested" or "Courier arrived at shop" event — that is not a failed query.
+
+Repeated queries for the same order within 15 seconds return the same result (5 minutes once the order has ended). For in-progress orders, query no more than once every 15 seconds.
+
+### Error codes
+
+| code | Description |
+|------|-------------|
+| `CONSENT_GRANT_REQUIRED` | Missing user consent (`consent_grant_id` not passed) |
+| `CONSENT_GRANT_INVALID` | User consent is invalid |
+| `CONSENT_GRANT_EXPIRED` | User consent has expired; re-authorize |
+| `CAP_NOT_BOUND` | This agent has no food-delivery capability enabled |
+| `CONSENT_GRANT_WRONG_CAP` | The consent grant belongs to another capability and cannot be used for this tool |
+| `PUBLIC_REFERENCE_INVALID` | `order_id` invalid, expired, or not owned by the consenting user |
+
+See [Error Handling](/en/gateway/error-handling) for the full list.
+
+### Example Call
+
+```json
+{
+  "name": "get_order_detail",
+  "arguments": {
+    "consent_grant_id": "cg_your_consent_grant",
+    "order_id": "<from create_order>"
+  }
+}
+```
