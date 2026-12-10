@@ -14,7 +14,7 @@ Searches or browses shops near the delivery location. Each result carries a `sho
 **Two modes (switched by `keyword`):**
 
 - **Omit / empty `keyword`** → browse mode: a nearby shop feed (up to 20) with decision fields — distance, rating, delivery fee, minimum order amount, and availability.
-- **Provide `keyword`** → precise search (~5 shops): `keyword` may be a shop name ("瑞幸咖啡"), a category ("奶茶"), or a concrete item name ("生椰拿铁"); the search matches at the item level, so an item keyword returns the shops that actually carry it. Each shop includes `matched_items` (display-only previews of the matched items). Note: in this mode distance / rating are usually `null`; but `delivery_time_text` / `delivery_fee_text` are now returned too (a fee of 0 shows as "免配送费", i.e. free delivery).
+- **Provide `keyword`** → precise search (~5 shops; up to 10 for a category keyword with `expand_keywords: true`): `keyword` may be a shop name ("瑞幸咖啡"), a category ("奶茶"), or a concrete item name ("生椰拿铁"); the search matches at the item level, so an item keyword returns the shops that actually carry it. Each shop includes `matched_items` (display-only previews of the matched items). Note: in this mode distance / rating are usually `null`; but `delivery_time_text` / `delivery_fee_text` are now returned too (a fee of 0 shows as "免配送费", i.e. free delivery).
 
 <Note>
   **Browse pagination**: in browse mode (no `keyword`), pass `offset` to page through results — send `offset: 0` on the first call, then the response's `next_offset` on each subsequent call, until `shops` comes back empty (end reached). Page size is fixed and not adjustable (it only caps how many shops one page may return). Keyword search does not support pagination.
@@ -41,6 +41,7 @@ Searches or browses shops near the delivery location. Each result carries a `sho
 | `exclude_required_selection` | boolean | No | `false` | Drop shops where the user would have to pick a second time before checking out — either the shop has a required group (a hotpot base, say), or no single dish reaches the delivery minimum. Browse mode pages forward to refill the list; keyword mode does not page, so a category where every shop qualifies comes back empty |
 | `with_recommendations` | boolean | No | `false` | Attach 1–2 signature dishes per shop (see `recommend_items`), each with its own `item_id` |
 | `chain_brands_only` | boolean | No | `false` | Return only chain-brand shops, dropping independent one-off ones. **This is "is it a chain", not "is it good"** — a well-regarded single-location restaurant is dropped too |
+| `expand_keywords` | boolean | No | `false` | When the keyword is a category ("咖啡", "烧烤"), look for more shops and return up to 10. **Applies to category keywords only**: for a shop or brand name ("瑞幸咖啡") the result is the same as without it; ignored in browse mode. The search takes longer when enabled, usually 1–2 s more and at most 3 s more |
 | `lang` | string | No | — | Language for this response. One of `zh` / `en` / `ja` / `ko` / `ru` / `ms` / `es`; defaults to the language set at binding time (Chinese if unset) |
 | `include_chinese` | boolean | No | false | When `true`, the response also includes the Chinese original (`<key>_zh`) — see [Bilingual responses](/mcp/overview) |
 
@@ -101,8 +102,9 @@ Searches or browses shops near the delivery location. Each result carries a `sho
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `shops` | array | Shop list (up to 20 in browse mode, ~5 in keyword search) |
+| `shops` | array | Shop list (up to 20 in browse mode, ~5 in keyword search; up to 10 with `expand_keywords`) |
 | `search_match_level` | string | **Keyword search only**: `exact` = at least one shop name or brand matched the keyword, and those shops are listed first; `related` = no shop name matched, the results are same-category alternatives. Browse mode does **not** include this field |
+| `expanded_keywords` | string[] | **Only when `expand_keywords: true` was passed and extra shops were actually found**: the brand or shop names used to find them. Shops found by `keyword` come first in `shops` and the extra ones follow; `search_match_level` describes the former only |
 | `next_offset` | integer \| null | **Returned only when paging in browse mode** (request included `offset`): cursor for the next page, use as the next request's `offset`; empty `shops` means the end. Requests without `offset` do **not** include this field |
 | `shops[].shop_id` | string | Shop ID (`shop_` prefix); pass to `get_shop_menu` / `quote_cart` / `preview_order` as-is |
 | `shops[].cart_id` | string | Cart context ID (`cart_` prefix), carries the shop & delivery coordinates; subsequent tools reuse it instead of passing lat/lng |
@@ -166,3 +168,19 @@ See [Error Handling](/en/gateway/error-handling) for the full list.
   }
 }
 ```
+
+A category keyword with more shops:
+
+```json
+{
+  "name": "search_shops",
+  "arguments": {
+    "consent_grant_id": "cg_your_consent_grant",
+    "keyword": "咖啡",
+    "address_id": "<from select_address>",
+    "expand_keywords": true
+  }
+}
+```
+
+The response then carries a top-level `expanded_keywords`, for example `["瑞幸咖啡", "库迪咖啡", "Manner"]`.
