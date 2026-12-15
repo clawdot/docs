@@ -42,14 +42,14 @@ Prices the items selected in a cart: validates the shop / cart / items, calls th
 | `blocking_reason` | string \| null | Why checkout is blocked (`null` when `can_checkout` is `true`); e.g. "pick a required item from 'Required Soup' before ordering (at least 1 per group)" or below the minimum order. For missing required groups see `required_groups` in the `get_shop_menu` response |
 | `blocking_code` | integer | Why checkout is blocked; always `0` when `can_checkout` is `true`: `0` = checkout-ready; `1` = cannot be delivered on its own (add a regular item and re-quote); `2` = a required item is missing (pick from `required_groups` in the `get_shop_menu` response); `3` = below the minimum order amount (see `minimum_order_gap`); `4` = an item is unavailable or sold out; `5` = an item's quantity is below its minimum purchase (see `items[].min_purchase`); `6` = conflicting ingredient options were selected; `9` = any other reason (e.g. the shop is temporarily not accepting orders). Route on this code rather than matching `blocking_reason` text; treat unknown codes as `9` |
 | `goods_price` | integer | Goods subtotal (cents) |
-| `delivery_fee` | integer \| null | Delivery fee (cents, after any reduction).<br/>`null` when unavailable — this does not mean free delivery |
-| `delivery_fee_original` | integer \| null | Delivery fee before reduction (cents); equal to `delivery_fee` means no reduction.<br/>`null` when unavailable |
+| `delivery_fee` | integer \| null | Delivery fee (cents, after any reduction); `null` when unavailable — this does not mean free delivery |
+| `delivery_fee_original` | integer \| null | Delivery fee before reduction (cents); equal to `delivery_fee` means no reduction; `null` when unavailable |
 | `packing_fee` | integer | Packing fee (cents) |
 | `packing_fee_original` | integer | Packing fee before reduction (cents) |
 | `original_price` | integer | Pre-discount total (cents) = payable + discount; satisfies `original_price − discount = payable_price`. Excludes the delivery fee |
 | `discount` | integer | Discount amount (cents). Excludes delivery fee reductions |
 | `payable_price` | integer | Payable amount (cents), **excluding the delivery fee** |
-| `estimated_price_after_coupon` | integer \| null | Estimated cart price after coupons (cents), excluding the delivery fee.<br/>For display only — `preview_order` has the amount actually charged; `null` when not available |
+| `estimated_price_after_coupon` | integer \| null | Estimated cart price after coupons (cents), excluding the delivery fee. For display only — `preview_order` has the amount actually charged; `null` when not available |
 | `minimum_order_gap` | integer \| null | Amount short of the order minimum (cents); `null` when not applicable |
 | `shop.lat` | number \| null | Shop latitude, same source and value as `shop.lat` from `get_shop_menu` (the shop coordinates saved with the `cart_id` at menu time); same coordinate system as the request `lat` / `lng` (AMap GCJ-02); `null` when the menu step captured no coordinates, or for a `cart_id` minted before this field shipped |
 | `shop.lng` | number \| null | Shop longitude, otherwise same as `shop.lat` |
