@@ -18,7 +18,7 @@ description: "MCP 工具，对已选商品的购物车算价，返回价格明�
 | `consent_grant_id` | string | 是 | — | 用户授权 ID（`cg_` 前缀，来自 `verify_user_bind`），标识已授权用户 |
 | `shop_id` | string | 是 | — | 店铺 ID（来自 `search_shops`）|
 | `cart_id` | string | 是 | — | 购物车上下文 ID（来自 `search_shops`，已封装店铺与配送坐标，故算价无需再传经纬度）|
-| `address_id` | string | 是 | — | **网关地址 ID（字符串）**，原样使用 `select_address` 返回的 `address_id` |
+| `address_id` | string | 否 | — | 收货地址 ID，原样使用 `select_address` 返回的 `address_id`。不传按购物车的位置算价，传了按该地址算配送费与起送价；`preview_order` / `create_order` 仍需传 |
 | `items` | array | 是 | — | 商品列表（见下，至少一项）|
 | `items[].item_id` | string | 是 | — | 商品 ID（来自 `get_shop_menu`）|
 | `items[].sku_id` | string | 否 | `null` | SKU ID（来自菜单项的可选 SKU）|
@@ -42,11 +42,14 @@ description: "MCP 工具，对已选商品的购物车算价，返回价格明�
 | `blocking_reason` | string \| null | 不可结算原因（`can_checkout` 为 `true` 时为 `null`）；例如「需从『必选好汤』补选必选项再下单（每组至少选 1 项）」或未达起送价。缺店铺必选组见 `get_shop_menu` 响应的 `required_groups` |
 | `blocking_code` | integer | 不能下单的原因码，`can_checkout` 为 `true` 时恒为 `0`：`0` = 可以下单；`1` = 单点不配送（搭配正常商品后重新算价）；`2` = 未选必选商品（按 `get_shop_menu` 响应的 `required_groups` 补选）；`3` = 未达起送价（差额见 `minimum_order_gap`）；`4` = 商品失效或售罄；`5` = 商品数量低于起购份数（见 `items[].min_purchase`）；`6` = 选了互相冲突的配料；`9` = 其他原因（如店铺暂不可下单）。程序分流用它，不要匹配 `blocking_reason` 文案；不认识的码按 `9` 处理 |
 | `goods_price` | integer | 商品小计（分）|
-| `delivery_fee` | integer | 配送费（分）|
+| `delivery_fee` | integer \| null | 配送费（分，减免后）。<br/>取不到时为 `null`，不代表免配送费 |
+| `delivery_fee_original` | integer \| null | 配送费原价（分）；与 `delivery_fee` 相等即没有减免。<br/>取不到时为 `null` |
 | `packing_fee` | integer | 打包费（分）|
-| `original_price` | integer | 优惠前总额（分）= 应付 + 优惠；满足 `original_price − discount = payable_price` |
-| `discount` | integer | 优惠金额（分）|
-| `payable_price` | integer | 应付金额（分）|
+| `packing_fee_original` | integer | 打包费原价（分）|
+| `original_price` | integer | 优惠前总额（分）= 应付 + 优惠；满足 `original_price − discount = payable_price`。不含配送费 |
+| `discount` | integer | 优惠金额（分）。不含配送费减免 |
+| `payable_price` | integer | 应付金额（分），**不含配送费** |
+| `estimated_price_after_coupon` | integer \| null | 券后约价（分）：用券后整车大约要付多少，不含配送费。<br/>仅供展示，实付以 `preview_order` 为准；没有时为 `null` |
 | `minimum_order_gap` | integer \| null | 距起送差额（分）；不适用时为 `null` |
 | `shop.lat` | number \| null | 店铺纬度，与 `get_shop_menu` 的 `shop.lat` 同源同值（取自菜单阶段随 `cart_id` 保存的店铺坐标）；坐标系同请求 `lat` / `lng`（高德 GCJ-02）；菜单阶段未取到坐标、或 `get_shop_menu` 上线本字段前铸的 `cart_id` 时为 `null` |
 | `shop.lng` | number \| null | 店铺经度，其余同 `shop.lat` |
